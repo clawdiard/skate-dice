@@ -191,6 +191,54 @@ variations:["regular stance","switch","nollie","fakie","with a grab","to manual"
 
 let state={difficulty:'all',rolls:0,landed:0,streak:0,history:[],current:null};
 
+// === Sound Effects (Web Audio API) ===
+const AudioCtx=window.AudioContext||window.webkitAudioContext;
+let audioCtx;
+function getCtx(){if(!audioCtx)audioCtx=new AudioCtx();return audioCtx}
+
+function playRollSound(){
+const ctx=getCtx();const now=ctx.currentTime;
+// Rapid clicking sounds like dice tumbling
+for(let i=0;i<8;i++){
+const o=ctx.createOscillator();const g=ctx.createGain();
+o.type='square';
+o.frequency.value=800+Math.random()*1200;
+g.gain.value=0.08;
+g.gain.exponentialRampToValueAtTime(0.001,now+i*0.06+0.05);
+o.connect(g);g.connect(ctx.destination);
+o.start(now+i*0.06);o.stop(now+i*0.06+0.05);
+}
+// Final thud
+const o2=ctx.createOscillator();const g2=ctx.createGain();
+o2.type='sine';o2.frequency.value=150;
+g2.gain.value=0.3;g2.gain.exponentialRampToValueAtTime(0.001,now+0.6);
+o2.connect(g2);g2.connect(ctx.destination);
+o2.start(now+0.48);o2.stop(now+0.7);
+}
+
+function playLandedSound(){
+const ctx=getCtx();const now=ctx.currentTime;
+// Rising success chime
+[523.25,659.25,783.99,1046.5].forEach((freq,i)=>{
+const o=ctx.createOscillator();const g=ctx.createGain();
+o.type='sine';o.frequency.value=freq;
+g.gain.value=0.15;g.gain.exponentialRampToValueAtTime(0.001,now+i*0.1+0.25);
+o.connect(g);g.connect(ctx.destination);
+o.start(now+i*0.1);o.stop(now+i*0.1+0.3);
+});
+}
+
+function playBailSound(){
+const ctx=getCtx();const now=ctx.currentTime;
+// Descending fail buzz
+const o=ctx.createOscillator();const g=ctx.createGain();
+o.type='sawtooth';o.frequency.value=400;
+o.frequency.exponentialRampToValueAtTime(80,now+0.4);
+g.gain.value=0.12;g.gain.exponentialRampToValueAtTime(0.001,now+0.5);
+o.connect(g);g.connect(ctx.destination);
+o.start(now);o.stop(now+0.5);
+}
+
 function loadState(){
 try{const s=JSON.parse(localStorage.getItem('skatedice'));if(s){state=s;updateStats();renderHistory()}}catch(e){}
 }
@@ -210,6 +258,7 @@ emoji.classList.remove('rolling');
 void emoji.offsetWidth;
 emoji.classList.add('rolling');
 emoji.textContent=trick.emoji;
+playRollSound();
 
 document.getElementById('placeholder').style.display='none';
 const ra=document.getElementById('resultArea');
@@ -231,6 +280,7 @@ function markLanded(){
 if(!state.current)return;
 state.current.status='landed';
 state.landed++;state.streak++;
+playLandedSound();
 state.history.unshift({...state.current});
 state.current=null;
 updateStats();renderHistory();saveState();
@@ -241,6 +291,7 @@ function markBail(){
 if(!state.current)return;
 state.current.status='bail';
 state.streak=0;
+playBailSound();
 state.history.unshift({...state.current});
 state.current=null;
 updateStats();renderHistory();saveState();
