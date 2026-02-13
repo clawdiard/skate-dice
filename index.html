@@ -62,6 +62,32 @@ header p{color:var(--dim);margin-top:6px;font-size:.95rem}
 .stat-label{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
 footer{text-align:center;padding:30px 0;color:var(--dim);font-size:.8rem}
 footer a{color:var(--accent);text-decoration:none}
+
+/* Multiplayer */
+.mode-toggle{display:flex;background:var(--surface);border-radius:12px;padding:4px;margin:15px 0;border:1px solid #222}
+.mode-btn{flex:1;padding:10px;border:none;border-radius:10px;background:transparent;color:var(--dim);font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s}
+.mode-btn.active{background:var(--accent);color:#fff}
+.mp-setup{background:var(--surface);border-radius:16px;padding:20px;margin:15px 0;border:1px solid #222}
+.mp-setup h3{font-size:.9rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.player-input-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.player-input-row input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #333;background:var(--surface2);color:var(--text);font-size:.95rem}
+.player-input-row button{padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:1rem}
+.add-player-btn{width:100%;padding:10px;border:none;border-radius:10px;background:var(--surface2);color:var(--accent);cursor:pointer;font-weight:600;font-size:.9rem;margin-top:4px;border:1px dashed #333}
+.start-game-btn{width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--accent),#e85d2a);color:#fff;font-weight:700;font-size:1.05rem;cursor:pointer;margin-top:12px}
+.mp-scoreboard{background:var(--surface);border-radius:16px;padding:20px;margin:15px 0;border:1px solid #222}
+.mp-scoreboard h3{font-size:.9rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.player-row{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;margin-bottom:6px;background:var(--surface2);transition:.2s}
+.player-row.active-player{border:2px solid var(--accent);background:rgba(255,107,53,.08)}
+.player-row.eliminated{opacity:.4;text-decoration:line-through}
+.player-name{font-weight:700;font-size:1rem}
+.player-letters{font-size:1.1rem;font-weight:800;letter-spacing:3px;font-family:monospace}
+.skate-letter{color:var(--red)}
+.skate-empty{color:#333}
+.turn-indicator{text-align:center;padding:12px;background:rgba(255,107,53,.1);border-radius:12px;margin:10px 0;font-weight:700;color:var(--accent);font-size:1.1rem}
+.mp-winner{text-align:center;padding:20px;background:linear-gradient(135deg,rgba(255,107,53,.15),rgba(247,201,72,.15));border-radius:16px;margin:15px 0;border:1px solid rgba(255,107,53,.3)}
+.mp-winner h2{font-size:1.8rem;margin-bottom:8px}
+.mp-winner p{color:var(--dim);font-size:1rem}
+.end-game-btn{width:100%;padding:12px;border:none;border-radius:10px;background:var(--surface2);color:var(--red);cursor:pointer;font-weight:600;font-size:.9rem;margin-top:10px;border:1px solid rgba(248,113,113,.2)}
 </style>
 </head>
 <body>
@@ -77,6 +103,33 @@ footer a{color:var(--accent);text-decoration:none}
 <div class="stat"><div class="stat-num" id="streakCount">0</div><div class="stat-label">Streak</div></div>
 </div>
 
+
+<div class="mode-toggle">
+<button class="mode-btn active" onclick="setMode('solo')" id="soloModeBtn">🎲 Solo</button>
+<button class="mode-btn" onclick="setMode('multi')" id="multiModeBtn">👥 Multiplayer</button>
+</div>
+
+<div id="mpSetup" style="display:none">
+<div class="mp-setup">
+<h3>👥 Player Setup</h3>
+<div id="playerInputs">
+<div class="player-input-row"><input type="text" placeholder="Player 1" maxlength="15" value="Player 1"><button onclick="removePlayer(this)" style="background:rgba(248,113,113,.15);color:var(--red)">✕</button></div>
+<div class="player-input-row"><input type="text" placeholder="Player 2" maxlength="15" value="Player 2"><button onclick="removePlayer(this)" style="background:rgba(248,113,113,.15);color:var(--red)">✕</button></div>
+</div>
+<button class="add-player-btn" onclick="addPlayer()">+ Add Player</button>
+<button class="start-game-btn" onclick="startGame()">🛹 Start SKATE Game</button>
+</div>
+</div>
+
+<div id="mpGame" style="display:none">
+<div class="mp-scoreboard">
+<h3>🛹 S.K.A.T.E. Scoreboard</h3>
+<div id="scoreboard"></div>
+</div>
+<div class="turn-indicator" id="turnIndicator"></div>
+</div>
+
+<div id="mpWinner" style="display:none"></div>
 <div class="dice-area">
 <div class="dice-result">
 <span class="dice-emoji" id="diceEmoji">🎲</span>
@@ -96,6 +149,7 @@ footer a{color:var(--accent);text-decoration:none}
 <div style="display:flex;gap:8px;margin:5px 0">
 <button class="roll-btn" style="background:rgba(74,222,128,.15);color:var(--green);font-size:1rem;padding:14px" id="landedBtn" onclick="markLanded()" disabled>✅ Landed It</button>
 <button class="roll-btn" style="background:rgba(248,113,113,.15);color:var(--red);font-size:1rem;padding:14px" id="bailBtn" onclick="markBail()" disabled>❌ Bailed</button>
+<button class="end-game-btn" id="endGameBtn" onclick="endGame()" style="display:none">🏁 End Game</button>
 </div>
 
 <div class="settings">
@@ -323,6 +377,297 @@ saveState();
 }
 
 loadState();
+
+
+// === MULTIPLAYER MODE ===
+const SKATE = ['S','K','A','T','E'];
+let mpState = {
+  mode: 'solo',
+  players: [],
+  currentPlayerIdx: 0,
+  gameActive: false,
+  setter: null, // index of player who set the trick
+  currentTrick: null,
+  phase: 'set' // 'set' or 'match'
+};
+
+function setMode(mode) {
+  mpState.mode = mode;
+  document.getElementById('soloModeBtn').classList.toggle('active', mode === 'solo');
+  document.getElementById('multiModeBtn').classList.toggle('active', mode === 'multi');
+  
+  // Show/hide relevant sections
+  const soloEls = ['.stats', '.settings', '.history'];
+  soloEls.forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) el.style.display = mode === 'solo' ? '' : 'none';
+  });
+  
+  document.getElementById('mpSetup').style.display = (mode === 'multi' && !mpState.gameActive) ? '' : 'none';
+  document.getElementById('mpGame').style.display = (mode === 'multi' && mpState.gameActive) ? '' : 'none';
+  document.getElementById('endGameBtn').style.display = (mode === 'multi' && mpState.gameActive) ? '' : 'none';
+  
+  // Reset dice area
+  document.getElementById('placeholder').style.display = '';
+  document.getElementById('placeholder').textContent = mode === 'solo' ? 'Tap Roll to get your challenge!' : 'Set up players and start!';
+  document.getElementById('resultArea').style.display = 'none';
+  document.getElementById('landedBtn').disabled = true;
+  document.getElementById('bailBtn').disabled = true;
+  
+  // Update roll button text
+  updateRollButton();
+}
+
+function addPlayer() {
+  const inputs = document.getElementById('playerInputs');
+  const count = inputs.children.length + 1;
+  if (count > 8) return;
+  const row = document.createElement('div');
+  row.className = 'player-input-row';
+  row.innerHTML = '<input type="text" placeholder="Player ' + count + '" maxlength="15" value="Player ' + count + '"><button onclick="removePlayer(this)" style="background:rgba(248,113,113,.15);color:var(--red)">✕</button>';
+  inputs.appendChild(row);
+}
+
+function removePlayer(btn) {
+  const inputs = document.getElementById('playerInputs');
+  if (inputs.children.length <= 2) return;
+  btn.parentElement.remove();
+}
+
+function startGame() {
+  const inputs = document.querySelectorAll('#playerInputs input');
+  mpState.players = Array.from(inputs).map((inp, i) => ({
+    name: inp.value.trim() || ('Player ' + (i + 1)),
+    letters: 0,
+    eliminated: false
+  }));
+  mpState.currentPlayerIdx = 0;
+  mpState.gameActive = true;
+  mpState.setter = 0;
+  mpState.phase = 'set';
+  mpState.currentTrick = null;
+  
+  document.getElementById('mpSetup').style.display = 'none';
+  document.getElementById('mpGame').style.display = '';
+  document.getElementById('mpWinner').style.display = 'none';
+  document.getElementById('endGameBtn').style.display = '';
+  
+  renderScoreboard();
+  updateTurnIndicator();
+  updateRollButton();
+  
+  document.getElementById('placeholder').textContent = mpState.players[0].name + ' — roll to SET a trick!';
+}
+
+function renderScoreboard() {
+  const sb = document.getElementById('scoreboard');
+  sb.innerHTML = mpState.players.map((p, i) => {
+    let letters = '';
+    for (let j = 0; j < 5; j++) {
+      if (j < p.letters) letters += '<span class="skate-letter">' + SKATE[j] + '</span>';
+      else letters += '<span class="skate-empty">·</span>';
+    }
+    const classes = ['player-row'];
+    if (i === mpState.currentPlayerIdx && !p.eliminated) classes.push('active-player');
+    if (p.eliminated) classes.push('eliminated');
+    return '<div class="' + classes.join(' ') + '"><span class="player-name">' + 
+      (i === mpState.currentPlayerIdx && !p.eliminated ? '▶ ' : '') + p.name + 
+      '</span><span class="player-letters">' + letters + '</span></div>';
+  }).join('');
+}
+
+function updateTurnIndicator() {
+  const ti = document.getElementById('turnIndicator');
+  const p = mpState.players[mpState.currentPlayerIdx];
+  if (mpState.phase === 'set') {
+    ti.textContent = '🎯 ' + p.name + ' — SET a trick!';
+  } else {
+    ti.textContent = '🔥 ' + p.name + ' — MATCH: ' + mpState.currentTrick.name + '!';
+  }
+}
+
+function updateRollButton() {
+  const btn = document.getElementById('rollBtn');
+  if (mpState.mode === 'solo' || !mpState.gameActive) {
+    btn.textContent = '🎲 Roll the Dice';
+    btn.onclick = roll;
+  } else {
+    if (mpState.phase === 'set') {
+      btn.textContent = '🎯 Roll to Set Trick';
+    } else {
+      btn.textContent = '🎲 Attempt: ' + (mpState.currentTrick ? mpState.currentTrick.name : '');
+    }
+    btn.onclick = mpRoll;
+  }
+}
+
+function mpRoll() {
+  if (!mpState.gameActive) return;
+  
+  if (mpState.phase === 'set') {
+    // Setter rolls for a random trick
+    roll(); // reuse solo roll for visuals
+    mpState.currentTrick = state.current ? { name: document.getElementById('trickName').textContent } : null;
+    // Override button behavior for landed/bail in MP
+  }
+  // In match phase, just show the trick they need to do
+  else {
+    // Re-display the trick to match
+    const emoji = document.getElementById('diceEmoji');
+    emoji.classList.remove('rolling');
+    void emoji.offsetWidth;
+    emoji.classList.add('rolling');
+    playRollSound();
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('resultArea').style.display = 'block';
+    document.getElementById('trickName').textContent = mpState.currentTrick.name;
+    document.getElementById('landedBtn').disabled = false;
+    document.getElementById('bailBtn').disabled = false;
+  }
+}
+
+// Override landed/bail for multiplayer
+const _origMarkLanded = markLanded;
+const _origMarkBail = markBail;
+
+markLanded = function() {
+  if (mpState.mode === 'multi' && mpState.gameActive) {
+    mpLanded();
+  } else {
+    _origMarkLanded();
+  }
+};
+
+markBail = function() {
+  if (mpState.mode === 'multi' && mpState.gameActive) {
+    mpBail();
+  } else {
+    _origMarkBail();
+  }
+};
+
+function mpLanded() {
+  playLandedSound();
+  document.getElementById('landedBtn').disabled = true;
+  document.getElementById('bailBtn').disabled = true;
+  
+  if (mpState.phase === 'set') {
+    // Setter landed — now others must match
+    mpState.phase = 'match';
+    advanceToNextPlayer();
+  } else {
+    // Matcher landed — they're safe, move to next
+    advanceToNextPlayer();
+  }
+}
+
+function mpBail() {
+  playBailSound();
+  document.getElementById('landedBtn').disabled = true;
+  document.getElementById('bailBtn').disabled = true;
+  
+  if (mpState.phase === 'set') {
+    // Setter bailed their own trick — move setter to next player, new set phase
+    mpState.phase = 'set';
+    mpState.currentTrick = null;
+    advanceSetterToNext();
+  } else {
+    // Matcher bailed — gets a letter
+    const p = mpState.players[mpState.currentPlayerIdx];
+    p.letters++;
+    if (p.letters >= 5) {
+      p.eliminated = true;
+    }
+    renderScoreboard();
+    
+    // Check for winner
+    const alive = mpState.players.filter(p => !p.eliminated);
+    if (alive.length <= 1) {
+      endGameWithWinner(alive[0]);
+      return;
+    }
+    
+    advanceToNextPlayer();
+  }
+}
+
+function advanceToNextPlayer() {
+  let next = (mpState.currentPlayerIdx + 1) % mpState.players.length;
+  let loops = 0;
+  while (mpState.players[next].eliminated || (mpState.phase === 'match' && next === mpState.setter)) {
+    next = (next + 1) % mpState.players.length;
+    loops++;
+    if (loops > mpState.players.length) break;
+  }
+  
+  // If we've gone all the way around back to setter in match phase, new round
+  if (mpState.phase === 'match' && next === mpState.setter) {
+    mpState.phase = 'set';
+    mpState.currentTrick = null;
+    advanceSetterToNext();
+    return;
+  }
+  
+  mpState.currentPlayerIdx = next;
+  renderScoreboard();
+  updateTurnIndicator();
+  updateRollButton();
+  
+  document.getElementById('placeholder').style.display = '';
+  document.getElementById('resultArea').style.display = 'none';
+  if (mpState.phase === 'set') {
+    document.getElementById('placeholder').textContent = mpState.players[next].name + ' — roll to SET a trick!';
+  } else {
+    document.getElementById('placeholder').textContent = mpState.players[next].name + ' — match: ' + mpState.currentTrick.name + '!';
+  }
+}
+
+function advanceSetterToNext() {
+  let next = (mpState.setter + 1) % mpState.players.length;
+  let loops = 0;
+  while (mpState.players[next].eliminated) {
+    next = (next + 1) % mpState.players.length;
+    loops++;
+    if (loops > mpState.players.length) break;
+  }
+  mpState.setter = next;
+  mpState.currentPlayerIdx = next;
+  mpState.phase = 'set';
+  mpState.currentTrick = null;
+  
+  renderScoreboard();
+  updateTurnIndicator();
+  updateRollButton();
+  
+  document.getElementById('placeholder').style.display = '';
+  document.getElementById('resultArea').style.display = 'none';
+  document.getElementById('placeholder').textContent = mpState.players[next].name + ' — roll to SET a trick!';
+}
+
+function endGameWithWinner(winner) {
+  mpState.gameActive = false;
+  const div = document.getElementById('mpWinner');
+  div.style.display = '';
+  div.innerHTML = '<div class="mp-winner"><h2>🏆 ' + (winner ? winner.name : 'Nobody') + ' Wins!</h2><p>Game over! ' + 
+    mpState.players.map(p => p.name + ': ' + SKATE.slice(0, p.letters).join('.')).join(' | ') + 
+    '</p><button class="start-game-btn" onclick="restartMp()" style="margin-top:15px">🔄 Play Again</button></div>';
+  document.getElementById('mpGame').style.display = 'none';
+  document.getElementById('endGameBtn').style.display = 'none';
+}
+
+function endGame() {
+  if (!confirm('End the current game?')) return;
+  const alive = mpState.players.filter(p => !p.eliminated);
+  const best = alive.sort((a, b) => a.letters - b.letters)[0];
+  endGameWithWinner(best);
+}
+
+function restartMp() {
+  mpState.gameActive = false;
+  document.getElementById('mpWinner').style.display = 'none';
+  setMode('multi');
+}
+
 </script>
 </body>
 </html>
