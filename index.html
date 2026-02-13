@@ -63,6 +63,33 @@ header p{color:var(--dim);margin-top:6px;font-size:.95rem}
 footer{text-align:center;padding:30px 0;color:var(--dim);font-size:.8rem}
 footer a{color:var(--accent);text-decoration:none}
 
+
+/* Trick Editor */
+.trick-editor{background:var(--surface);border-radius:16px;padding:20px;margin:15px 0;border:1px solid #222}
+.trick-editor h3{font-size:.9rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.trick-editor-toggle{padding:6px 12px;border:1px solid #333;border-radius:8px;background:var(--surface2);color:var(--accent);cursor:pointer;font-size:.75rem;font-weight:700}
+.trick-tab-row{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto}
+.trick-tab{padding:6px 12px;border:1px solid #333;border-radius:8px;background:var(--surface2);color:var(--dim);cursor:pointer;font-size:.8rem;font-weight:600;white-space:nowrap}
+.trick-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(255,107,53,.1)}
+.trick-list-editor{max-height:300px;overflow-y:auto;margin-bottom:10px}
+.trick-edit-row{display:flex;gap:6px;align-items:center;margin-bottom:6px;padding:6px 8px;background:var(--surface2);border-radius:8px}
+.trick-edit-row input{flex:1;padding:6px 8px;border-radius:6px;border:1px solid #333;background:var(--bg);color:var(--text);font-size:.85rem}
+.trick-edit-row input.emoji-input{width:50px;flex:none;text-align:center}
+.trick-edit-row button{padding:6px 10px;border:none;border-radius:6px;cursor:pointer;font-size:.85rem;font-weight:700}
+.trick-remove-btn{background:rgba(248,113,113,.15);color:var(--red)}
+.trick-add-row{display:flex;gap:6px}
+.trick-add-row input{flex:1;padding:8px 10px;border-radius:8px;border:1px solid #333;background:var(--surface2);color:var(--text);font-size:.85rem}
+.trick-add-row input.emoji-input{width:50px;flex:none;text-align:center}
+.trick-add-row button{padding:8px 14px;border:none;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;font-weight:700;font-size:.85rem}
+.trick-editor-actions{display:flex;gap:8px;margin-top:10px}
+.trick-editor-actions button{flex:1;padding:8px;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:.8rem}
+.trick-save-btn{background:rgba(74,222,128,.15);color:var(--green)}
+.trick-reset-btn{background:rgba(248,113,113,.1);color:var(--dim)}
+.list-mgmt{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.list-pill{padding:5px 10px;border:1px solid #333;border-radius:8px;background:var(--surface2);color:var(--dim);cursor:pointer;font-size:.75rem;font-weight:600}
+.list-pill.active{border-color:var(--accent2);color:var(--accent2);background:rgba(247,201,72,.1)}
+.list-pill.add-list{border-style:dashed;color:var(--accent)}
+
 /* Multiplayer */
 .mode-toggle{display:flex;background:var(--surface);border-radius:12px;padding:4px;margin:15px 0;border:1px solid #222}
 .mode-btn{flex:1;padding:10px;border:none;border-radius:10px;background:transparent;color:var(--dim);font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s}
@@ -179,6 +206,27 @@ footer a{color:var(--accent);text-decoration:none}
 <ul class="history-list" id="historyList">
 <li style="color:var(--dim);text-align:center;padding:10px;font-size:.9rem">No rolls yet</li>
 </ul>
+</div>
+
+
+<div class="trick-editor" id="trickEditor" style="display:none">
+<h3>CUSTOM TRICKS <button class="trick-editor-toggle" onclick="toggleTrickEditor()" id="trickEditorCloseBtn">✕ Close</button></h3>
+<div class="list-mgmt" id="listMgmt"></div>
+<div class="trick-tab-row" id="trickTabs"></div>
+<div class="trick-list-editor" id="trickListEditor"></div>
+<div class="trick-add-row">
+<input type="text" id="newTrickEmoji" class="emoji-input" placeholder="🛹" maxlength="4">
+<input type="text" id="newTrickName" placeholder="New trick name..." maxlength="40">
+<button onclick="addCustomTrick()">+ Add</button>
+</div>
+<div class="trick-editor-actions">
+<button class="trick-save-btn" onclick="saveCustomTricks()">💾 Save List</button>
+<button class="trick-reset-btn" onclick="resetToDefaults()">↩ Reset Defaults</button>
+</div>
+</div>
+
+<div style="text-align:center;margin:10px 0">
+<button class="trick-editor-toggle" onclick="toggleTrickEditor()" id="trickEditorOpenBtn">🛹 Edit Trick Lists</button>
 </div>
 
 <footer>
@@ -667,6 +715,169 @@ function restartMp() {
   document.getElementById('mpWinner').style.display = 'none';
   setMode('multi');
 }
+
+// === CUSTOM TRICK LIST EDITOR ===
+const DEFAULT_TRICKS = JSON.parse(JSON.stringify(DATA.tricks));
+let customLists = {};
+let activeListName = 'default';
+let editorDiff = 'easy';
+
+function loadCustomLists() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('skatedice_custom_lists'));
+    if (saved && typeof saved === 'object') {
+      customLists = saved;
+    }
+  } catch(e) {}
+  // Load active list
+  const active = localStorage.getItem('skatedice_active_list');
+  if (active && (active === 'default' || customLists[active])) {
+    activeListName = active;
+  }
+  applyActiveList();
+}
+
+function applyActiveList() {
+  if (activeListName === 'default') {
+    DATA.tricks = JSON.parse(JSON.stringify(DEFAULT_TRICKS));
+  } else if (customLists[activeListName]) {
+    DATA.tricks = JSON.parse(JSON.stringify(customLists[activeListName]));
+  }
+}
+
+function saveCustomTricks() {
+  if (activeListName === 'default') {
+    // Prompt for new name
+    const name = prompt('Save as new list (enter name):');
+    if (!name || !name.trim()) return;
+    const key = name.trim();
+    customLists[key] = JSON.parse(JSON.stringify(DATA.tricks));
+    activeListName = key;
+  } else {
+    customLists[activeListName] = JSON.parse(JSON.stringify(DATA.tricks));
+  }
+  localStorage.setItem('skatedice_custom_lists', JSON.stringify(customLists));
+  localStorage.setItem('skatedice_active_list', activeListName);
+  renderListMgmt();
+  alert('Saved!');
+}
+
+function resetToDefaults() {
+  if (!confirm('Reset tricks to defaults?')) return;
+  DATA.tricks = JSON.parse(JSON.stringify(DEFAULT_TRICKS));
+  activeListName = 'default';
+  localStorage.setItem('skatedice_active_list', 'default');
+  renderTrickEditor();
+  renderListMgmt();
+}
+
+function switchList(name) {
+  activeListName = name;
+  localStorage.setItem('skatedice_active_list', name);
+  applyActiveList();
+  renderTrickEditor();
+  renderListMgmt();
+}
+
+function deleteList(name) {
+  if (!confirm('Delete list "' + name + '"?')) return;
+  delete customLists[name];
+  localStorage.setItem('skatedice_custom_lists', JSON.stringify(customLists));
+  if (activeListName === name) {
+    activeListName = 'default';
+    localStorage.setItem('skatedice_active_list', 'default');
+    applyActiveList();
+  }
+  renderTrickEditor();
+  renderListMgmt();
+}
+
+function createNewList() {
+  const name = prompt('New list name:');
+  if (!name || !name.trim()) return;
+  const key = name.trim();
+  customLists[key] = JSON.parse(JSON.stringify(DATA.tricks));
+  activeListName = key;
+  localStorage.setItem('skatedice_custom_lists', JSON.stringify(customLists));
+  localStorage.setItem('skatedice_active_list', key);
+  renderTrickEditor();
+  renderListMgmt();
+}
+
+function renderListMgmt() {
+  const el = document.getElementById('listMgmt');
+  let html = '<span class="list-pill' + (activeListName === 'default' ? ' active' : '') + '" onclick="switchList('default')">Default</span>';
+  Object.keys(customLists).forEach(name => {
+    html += '<span class="list-pill' + (activeListName === name ? ' active' : '') + '" onclick="switchList('' + name.replace(/'/g, "\'") + '')">' + name + ' <span onclick="event.stopPropagation();deleteList('' + name.replace(/'/g, "\'") + '')" style="color:var(--red);cursor:pointer;margin-left:4px">✕</span></span>';
+  });
+  html += '<span class="list-pill add-list" onclick="createNewList()">+ New List</span>';
+  el.innerHTML = html;
+}
+
+function toggleTrickEditor() {
+  const ed = document.getElementById('trickEditor');
+  const isHidden = ed.style.display === 'none';
+  ed.style.display = isHidden ? '' : 'none';
+  document.getElementById('trickEditorOpenBtn').style.display = isHidden ? 'none' : '';
+  if (isHidden) {
+    renderTrickEditor();
+    renderListMgmt();
+  }
+}
+
+function setEditorDiff(diff) {
+  editorDiff = diff;
+  renderTrickEditor();
+}
+
+function renderTrickEditor() {
+  // Tabs
+  const tabs = document.getElementById('trickTabs');
+  tabs.innerHTML = ['easy','medium','hard','insane'].map(d => 
+    '<span class="trick-tab' + (editorDiff === d ? ' active' : '') + '" onclick="setEditorDiff('' + d + '')">' + d.charAt(0).toUpperCase() + d.slice(1) + ' (' + DATA.tricks[d].length + ')</span>'
+  ).join('');
+  
+  // List
+  const list = document.getElementById('trickListEditor');
+  list.innerHTML = DATA.tricks[editorDiff].map((t, i) => 
+    '<div class="trick-edit-row">' +
+    '<input class="emoji-input" value="' + (t.emoji || '🛹') + '" onchange="editTrickEmoji(' + i + ',this.value)">' +
+    '<input value="' + t.name.replace(/"/g, '&quot;') + '" onchange="editTrickName(' + i + ',this.value)">' +
+    '<button class="trick-remove-btn" onclick="removeTrick(' + i + ')">✕</button>' +
+    '</div>'
+  ).join('');
+  
+  if (!DATA.tricks[editorDiff].length) {
+    list.innerHTML = '<div style="text-align:center;color:var(--dim);padding:20px;font-size:.9rem">No tricks — add some!</div>';
+  }
+}
+
+function editTrickName(idx, val) {
+  DATA.tricks[editorDiff][idx].name = val;
+}
+
+function editTrickEmoji(idx, val) {
+  DATA.tricks[editorDiff][idx].emoji = val;
+}
+
+function removeTrick(idx) {
+  DATA.tricks[editorDiff].splice(idx, 1);
+  renderTrickEditor();
+}
+
+function addCustomTrick() {
+  const nameInput = document.getElementById('newTrickName');
+  const emojiInput = document.getElementById('newTrickEmoji');
+  const name = nameInput.value.trim();
+  if (!name) return;
+  DATA.tricks[editorDiff].push({ name: name, emoji: emojiInput.value.trim() || '🛹' });
+  nameInput.value = '';
+  emojiInput.value = '';
+  renderTrickEditor();
+}
+
+// Load custom lists on startup
+loadCustomLists();
 
 </script>
 </body>
