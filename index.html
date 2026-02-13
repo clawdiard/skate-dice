@@ -90,6 +90,29 @@ footer a{color:var(--accent);text-decoration:none}
 .list-pill.active{border-color:var(--accent2);color:var(--accent2);background:rgba(247,201,72,.1)}
 .list-pill.add-list{border-style:dashed;color:var(--accent)}
 
+/* Daily Challenge */
+.daily-challenge{background:linear-gradient(135deg,var(--surface),#1a1510);border-radius:20px;padding:24px 20px;margin:15px 0;border:1px solid rgba(255,107,53,.25);position:relative;overflow:hidden}
+.daily-challenge::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent))}
+.daily-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.daily-header h3{font-size:.9rem;color:var(--accent2);text-transform:uppercase;letter-spacing:1.5px;display:flex;align-items:center;gap:8px}
+.daily-date{font-size:.75rem;color:var(--dim);font-weight:400}
+.daily-trick{text-align:center;padding:10px 0}
+.daily-trick-emoji{font-size:3rem;display:block;margin-bottom:10px}
+.daily-trick-name{font-size:1.4rem;font-weight:700;color:var(--accent);margin-bottom:6px}
+.daily-trick-details{font-size:.95rem;color:var(--text);margin-bottom:4px}
+.daily-trick-variation{font-size:.85rem;color:var(--dim);font-style:italic}
+.daily-trick-diff{margin-top:8px}
+.daily-actions{display:flex;gap:8px;margin-top:16px}
+.daily-actions button{flex:1;padding:12px;border:none;border-radius:10px;font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s}
+.daily-accept-btn{background:rgba(74,222,128,.15);color:var(--green)}
+.daily-accept-btn:hover{background:rgba(74,222,128,.25)}
+.daily-accept-btn.completed{background:rgba(74,222,128,.3);color:var(--green)}
+.daily-skip-btn{background:rgba(248,113,113,.1);color:var(--dim)}
+.daily-streak-bar{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #222}
+.daily-streak-bar span{font-size:.8rem;color:var(--dim)}
+.daily-streak-num{font-size:1rem;font-weight:800;color:var(--accent2)}
+.daily-streak-fire{font-size:1.1rem}
+
 /* Multiplayer */
 .mode-toggle{display:flex;background:var(--surface);border-radius:12px;padding:4px;margin:15px 0;border:1px solid #222}
 .mode-btn{flex:1;padding:10px;border:none;border-radius:10px;background:transparent;color:var(--dim);font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s}
@@ -130,6 +153,30 @@ footer a{color:var(--accent);text-decoration:none}
 <div class="stat"><div class="stat-num" id="streakCount">0</div><div class="stat-label">Streak</div></div>
 </div>
 
+
+<!-- Daily Challenge -->
+<div class="daily-challenge" id="dailyChallenge">
+<div class="daily-header">
+<h3>📅 Daily Challenge <span class="daily-date" id="dailyDate"></span></h3>
+</div>
+<div class="daily-trick">
+<span class="daily-trick-emoji" id="dailyEmoji"></span>
+<div class="daily-trick-name" id="dailyTrickName"></div>
+<div class="daily-trick-details" id="dailyTrickDetails"></div>
+<div class="daily-trick-variation" id="dailyTrickVariation"></div>
+<div class="daily-trick-diff" id="dailyTrickDiff"></div>
+</div>
+<div class="daily-actions">
+<button class="daily-actions daily-accept-btn" id="dailyLandedBtn" onclick="dailyLanded()">✅ Landed It!</button>
+<button class="daily-actions daily-skip-btn" id="dailySkipBtn" onclick="dailySkip()">⏭️ Skip</button>
+</div>
+<div class="daily-streak-bar">
+<span class="daily-streak-fire">🔥</span>
+<span>Daily Streak:</span>
+<span class="daily-streak-num" id="dailyStreakNum">0</span>
+<span style="margin-left:auto;font-size:.75rem;color:var(--dim)" id="dailyCountdown"></span>
+</div>
+</div>
 
 <div class="mode-toggle">
 <button class="mode-btn active" onclick="setMode('solo')" id="soloModeBtn">🎲 Solo</button>
@@ -878,6 +925,167 @@ function addCustomTrick() {
 
 // Load custom lists on startup
 loadCustomLists();
+
+// === DAILY CHALLENGE ===
+function dailySeed(dateStr) {
+  // Simple hash: deterministic number from date string
+  let h = 0;
+  for (let i = 0; i < dateStr.length; i++) {
+    h = ((h << 5) - h + dateStr.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+function seededRandom(seed) {
+  // LCG for deterministic sequence from seed
+  let s = seed;
+  return function() {
+    s = (s * 1664525 + 1013904223) & 0xFFFFFFFF;
+    return (s >>> 0) / 0xFFFFFFFF;
+  };
+}
+
+function getTodayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function generateDailyChallenge() {
+  const today = getTodayStr();
+  const seed = dailySeed('skatedice-daily-' + today);
+  const rng = seededRandom(seed);
+  
+  // Pick difficulty
+  const diffs = ['easy','medium','hard','insane'];
+  const diffWeights = [0.25, 0.35, 0.65, 1.0]; // bias toward medium/hard
+  const diffRoll = rng();
+  let diff = 'easy';
+  for (let i = 0; i < diffs.length; i++) {
+    if (diffRoll <= diffWeights[i]) { diff = diffs[i]; break; }
+  }
+  
+  // Use DEFAULT tricks (not custom) so everyone gets the same challenge
+  const pool = DEFAULT_TRICKS[diff];
+  const trick = pool[Math.floor(rng() * pool.length)];
+  
+  // Pick obstacle
+  const obstacle = DATA.obstacles[Math.floor(rng() * DATA.obstacles.length)];
+  
+  // Pick variation
+  const variation = DATA.variations[Math.floor(rng() * DATA.variations.length)];
+  
+  return { trick, diff, obstacle, variation, date: today };
+}
+
+function loadDailyState() {
+  try {
+    return JSON.parse(localStorage.getItem('skatedice_daily')) || {};
+  } catch(e) { return {}; }
+}
+
+function saveDailyState(ds) {
+  localStorage.setItem('skatedice_daily', JSON.stringify(ds));
+}
+
+function renderDailyChallenge() {
+  const challenge = generateDailyChallenge();
+  const ds = loadDailyState();
+  const today = getTodayStr();
+  
+  // Format date for display
+  const dateObj = new Date();
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('dailyDate').textContent = dayNames[dateObj.getDay()] + ', ' + monthNames[dateObj.getMonth()] + ' ' + dateObj.getDate();
+  
+  document.getElementById('dailyEmoji').textContent = challenge.trick.emoji;
+  document.getElementById('dailyTrickName').textContent = challenge.trick.name;
+  document.getElementById('dailyTrickDetails').textContent = 'on ' + challenge.obstacle;
+  document.getElementById('dailyTrickVariation').textContent = 'Variation: ' + challenge.variation;
+  document.getElementById('dailyTrickDiff').innerHTML = '<span class="difficulty-badge diff-' + challenge.diff + '">' + challenge.diff + '</span>';
+  
+  // Check if already completed today
+  const todayState = ds[today];
+  const landedBtn = document.getElementById('dailyLandedBtn');
+  const skipBtn = document.getElementById('dailySkipBtn');
+  
+  if (todayState === 'landed') {
+    landedBtn.textContent = '🏆 Landed!';
+    landedBtn.classList.add('completed');
+    landedBtn.disabled = true;
+    skipBtn.style.display = 'none';
+  } else if (todayState === 'skipped') {
+    landedBtn.disabled = true;
+    skipBtn.textContent = '⏭️ Skipped';
+    skipBtn.disabled = true;
+    landedBtn.style.display = 'none';
+  } else {
+    landedBtn.textContent = '✅ Landed It!';
+    landedBtn.classList.remove('completed');
+    landedBtn.disabled = false;
+    landedBtn.style.display = '';
+    skipBtn.textContent = '⏭️ Skip';
+    skipBtn.disabled = false;
+    skipBtn.style.display = '';
+  }
+  
+  // Streak calculation
+  let streak = 0;
+  const d = new Date();
+  // Check consecutive days going backward (starting from yesterday if today not done, or today if done)
+  const startCheck = todayState === 'landed' ? new Date(d) : new Date(d.getTime() - 86400000);
+  const check = new Date(startCheck);
+  if (todayState === 'landed') streak = 1;
+  // Go backwards
+  const prev = new Date(todayState === 'landed' ? d.getTime() - 86400000 : d.getTime() - 86400000);
+  for (let i = 0; i < 365; i++) {
+    const key = prev.getFullYear() + '-' + String(prev.getMonth()+1).padStart(2,'0') + '-' + String(prev.getDate()).padStart(2,'0');
+    if (ds[key] === 'landed') {
+      streak++;
+      prev.setDate(prev.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  
+  document.getElementById('dailyStreakNum').textContent = streak;
+  
+  // Countdown to next challenge
+  updateDailyCountdown();
+}
+
+function updateDailyCountdown() {
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const diff = tomorrow - now;
+  const hrs = Math.floor(diff / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  document.getElementById('dailyCountdown').textContent = 'Next in ' + hrs + 'h ' + mins + 'm';
+}
+
+function dailyLanded() {
+  const ds = loadDailyState();
+  const today = getTodayStr();
+  if (ds[today]) return;
+  ds[today] = 'landed';
+  saveDailyState(ds);
+  playLandedSound();
+  renderDailyChallenge();
+}
+
+function dailySkip() {
+  const ds = loadDailyState();
+  const today = getTodayStr();
+  if (ds[today]) return;
+  ds[today] = 'skipped';
+  saveDailyState(ds);
+  renderDailyChallenge();
+}
+
+// Init daily challenge
+renderDailyChallenge();
+// Update countdown every minute
+setInterval(updateDailyCountdown, 60000);
 
 </script>
 </body>
