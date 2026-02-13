@@ -223,6 +223,7 @@ footer a{color:var(--accent);text-decoration:none}
 <div style="display:flex;gap:8px;margin:5px 0">
 <button class="roll-btn" style="background:rgba(74,222,128,.15);color:var(--green);font-size:1rem;padding:14px" id="landedBtn" onclick="markLanded()" disabled>✅ Landed It</button>
 <button class="roll-btn" style="background:rgba(248,113,113,.15);color:var(--red);font-size:1rem;padding:14px" id="bailBtn" onclick="markBail()" disabled>❌ Bailed</button>
+<button class="roll-btn" style="background:rgba(99,102,241,.15);color:#818cf8;font-size:1rem;padding:14px" id="shareBtn" onclick="shareChallenge()" disabled>📤 Share</button>
 <button class="end-game-btn" id="endGameBtn" onclick="endGame()" style="display:none">🏁 End Game</button>
 </div>
 
@@ -423,6 +424,7 @@ state.rolls++;
 updateStats();saveState();
 document.getElementById('landedBtn').disabled=false;
 document.getElementById('bailBtn').disabled=false;
+document.getElementById('shareBtn').disabled=false;
 }
 
 function markLanded(){
@@ -446,6 +448,63 @@ state.current=null;
 updateStats();renderHistory();saveState();
 document.getElementById('landedBtn').disabled=true;
 document.getElementById('bailBtn').disabled=true;
+}
+
+async function shareChallenge(){
+const t=state.current||state.history[0];
+if(!t)return;
+const W=600,H=400,r=window.devicePixelRatio||1;
+const c=document.createElement('canvas');c.width=W*r;c.height=H*r;
+const x=c.getContext('2d');x.scale(r,r);
+// Background
+const bg=x.createLinearGradient(0,0,W,H);
+bg.addColorStop(0,'#0f0f0f');bg.addColorStop(1,'#1a1008');
+x.fillStyle=bg;x.beginPath();
+// Rounded rect
+const rr=20;x.moveTo(rr,0);x.lineTo(W-rr,0);x.quadraticCurveTo(W,0,W,rr);
+x.lineTo(W,H-rr);x.quadraticCurveTo(W,H,W-rr,H);x.lineTo(rr,H);
+x.quadraticCurveTo(0,H,0,H-rr);x.lineTo(0,rr);x.quadraticCurveTo(0,0,rr,0);
+x.fill();
+// Accent bar
+const ab=x.createLinearGradient(0,0,W,0);
+ab.addColorStop(0,'#ff6b35');ab.addColorStop(1,'#f7c948');
+x.fillStyle=ab;x.fillRect(0,0,W,4);
+// Branding
+x.font='bold 14px system-ui';x.fillStyle='#555';x.textAlign='right';
+x.fillText('🎲 Skate Dice',W-24,H-18);
+// Difficulty badge
+const diffColors={easy:'#4ade80',medium:'#f7c948',hard:'#ff6b35',insane:'#f87171'};
+const dc=diffColors[t.diff]||'#888';
+x.fillStyle=dc+'22';
+const badgeW=x.measureText(t.diff.toUpperCase()).width+24;
+x.beginPath();const bx=W/2-badgeW/2,by=55;
+x.roundRect(bx,by,badgeW,28,14);x.fill();
+x.font='bold 12px system-ui';x.fillStyle=dc;x.textAlign='center';
+x.fillText(t.diff.toUpperCase(),W/2,by+18);
+// Trick name
+x.font='bold 36px system-ui';x.fillStyle='#ff6b35';x.textAlign='center';
+x.fillText(t.name,W/2,145);
+// Obstacle
+if(t.obstacle){x.font='24px system-ui';x.fillStyle='#e8e8e8';x.fillText('on '+t.obstacle,W/2,185);}
+// Variation
+if(t.variation){x.font='italic 18px system-ui';x.fillStyle='#888';x.fillText(t.variation,W/2,220);}
+// CTA
+x.font='bold 16px system-ui';x.fillStyle='#f7c948';
+x.fillText('Can you land it? 🛹',W/2,H-60);
+// Status
+if(t.status==='landed'){x.font='bold 20px system-ui';x.fillStyle='#4ade80';x.fillText('✅ LANDED',W/2,280);}
+else if(t.status==='bail'){x.font='bold 20px system-ui';x.fillStyle='#f87171';x.fillText('❌ BAILED',W/2,280);}
+
+c.toBlob(async(blob)=>{
+const file=new File([blob],'skate-dice-challenge.png',{type:'image/png'});
+const text=`🎲 Skate Dice Challenge: ${t.name}${t.obstacle?' on '+t.obstacle:''}${t.variation?' ('+t.variation+')':''}  [${t.diff}] — Can you land it? 🛹`;
+if(navigator.canShare&&navigator.canShare({files:[file]})){
+try{await navigator.share({text,files:[file]});}catch(e){}
+}else{
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+a.download='skate-dice-challenge.png';a.click();URL.revokeObjectURL(a.href);
+}
+},'image/png');
 }
 
 function updateStats(){
